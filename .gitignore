@@ -2,3 +2,28 @@
 .claude/settings.local.json
 .env
 .env.local
+
+# dependencies
+node_modules/
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# testing
+coverage/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# pnpm only: never commit other lockfiles
+package-lock.json
+yarn.lock
+
+# misc
+.DS_Store
+*.log
+.vercel
