@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
+  <!-- Favicon: the Smart Healthcare mark from public/logo.svg (theme primary, primary-foreground and accent). -->
+  <rect x="2" y="2" width="36" height="36" rx="10" fill="#024860"/>
+  <path d="M16.5 10h7v6.5H30v7h-6.5V30h-7v-6.5H10v-7h6.5z" fill="#FFFFFF"/>
+  <circle cx="30" cy="10" r="3.5" fill="#14B8A6"/>
+</svg>
