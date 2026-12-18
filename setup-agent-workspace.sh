@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# setup-agent-workspace.sh  (v2)
+# setup-agent-workspace.sh  (v3)
 # Creates the Claude Code multi-agent setup (agents, skills, requirements template,
 # ticket template, GitHub workflows) inside the CURRENT git repository.
 # Stack defaults: Node.js 26 LTS, pnpm, Next.js 16, Tailwind CSS v4, shadcn/ui.
@@ -8,12 +8,14 @@
 # Usage (from your repo root):
 #   bash setup-agent-workspace.sh
 #
-# v2 changes:
+# v2/v3 changes:
 #   - pnpm + Node 26 everywhere (CLAUDE.md, settings, CI)
 #   - developer agent branches from origin/epic/<ID>, never from main/HEAD
 #   - new workflow closes "Closes #N" issues when a PR merges into epic/* branches
 #   - renames a fresh "master" branch to "main"
 #   - requirements file is now a template (docs/requirements/TEMPLATE.md)
+#   - scripts/start-ticket.sh: ticket branch from the epic, linked to the issue (Development)
+#   - scripts/set-ticket-status.sh: moves board cards (In Progress / In Review / Done)
 
 set -euo pipefail
 
@@ -121,6 +123,9 @@ write_file .claude/settings.json <<'EOF'
       "Bash(gh pr create:*)",
       "Bash(gh pr view:*)",
       "Bash(gh pr diff:*)",
+      "Bash(gh label create:*)",
+      "Bash(./scripts/start-ticket.sh:*)",
+      "Bash(./scripts/set-ticket-status.sh:*)",
       "Bash(pnpm install:*)",
       "Bash(pnpm add:*)",
       "Bash(pnpm dev:*)",
@@ -179,21 +184,24 @@ isolation: worktree
 
 You implement exactly one GitHub issue. You are given the issue number and the epic branch.
 
-1. Read the issue: `gh issue view <number>` (if that fails, use
-   `gh issue view <number> --json title,body,labels`).
-2. Create your branch from the latest epic branch on GitHub (never from main or the current HEAD):
-   `git fetch origin && git switch -c ticket/<number>-<short-slug> origin/<epic-branch>`
-   Then confirm with `git merge-base --is-ancestor origin/<epic-branch> HEAD`.
+1. Start the ticket with the helper script. Do NOT create the branch any other way:
+   `./scripts/start-ticket.sh <number> <epic-branch>`
+   It creates `ticket/<number>-<slug>` from the epic branch on GitHub, links it to the
+   issue, checks it out, and moves the issue to "In Progress". If it fails, stop and
+   report the error.
+2. Read the issue: `gh issue view <number> --json title,body,labels`.
 3. Run `pnpm install`, then implement the change following CLAUDE.md.
    Touch only the files this ticket needs.
 4. Add or update tests for every acceptance criterion.
 5. Run `pnpm lint`, `pnpm test` and `pnpm build`; fix until all pass.
-6. Commit with a clear message, then `git push -u origin ticket/<number>-<short-slug>`.
+6. Commit with a clear message, then `git push` (the branch already tracks GitHub).
 7. Open a PR into the epic branch:
    `gh pr create --base <epic-branch> --title "<issue title>" --body "Closes #<number> ..."`
    The body must start with "Closes #<number>" and list what changed, how it was
    tested, and anything left undone.
-8. Report the PR URL and any blockers.
+8. Move the issue to review: `./scripts/set-ticket-status.sh <number> "In Review"`
+   (a warning about a missing column is fine).
+9. Report the PR URL, the branch name and any blockers.
 
 Never merge a PR. Never push to main. Use pnpm only (never npm or yarn). If the ticket
 is unclear or blocked, stop and report what you need instead of guessing.
@@ -282,14 +290,19 @@ Only continue if I have approved this plan in this conversation. Then:
    This needs the `project` scope. If it fails with a missing-scope error, tell me to run
    `gh auth refresh -s project,read:project`, continue with the issues, and add them to
    the project after I confirm.
-4. Create labels if missing: `epic:<EPIC-ID>`, `agent:developer`, `agent:tester`, `bug`
+4. Create labels if missing: `epic:<EPIC-ID>`, `agent:developer`, `agent:tester`, `bug`,
+   `status:in-progress`
    (use `gh label create <name> --force`).
 5. For each ticket in the plan, in dependency order, create an issue using the format in
    `.github/ISSUE_TEMPLATE/agent-ticket.md`, with labels `epic:<EPIC-ID>` and
    `agent:developer`, and add it to the project:
    `gh project item-add <project-number> --owner @me --url <issue-url>`.
    Write the ticket's dependencies in the issue body as "Depends on #N" with real numbers.
-6. Show me a table: issue number, title, parallel group, dependencies.
+6. Run `./scripts/set-ticket-status.sh <number> Todo` for each new issue, so every card
+   starts in Todo.
+7. Show me a table: issue number, title, parallel group, dependencies.
+   Remind me to open the Project's Workflows and turn on "Item closed -> Done" and
+   "Pull request merged -> Done", and to add an "In Review" Status option if I want one.
 EOF
 
 write_file .claude/skills/run-sprint/SKILL.md <<'EOF'
@@ -303,17 +316,22 @@ Epic: $ARGUMENTS (for example E18-S01)
 
 1. Check out and update the epic branch, so worktrees start from it:
    `git fetch origin && git switch epic/<EPIC-ID> && git pull`
-2. List open issues: `gh issue list --label epic:<EPIC-ID> --state open`.
-   If an open issue already has a PR merged into the epic branch, tell me it should be
-   closed (the close-issues workflow normally does this).
-3. Choose up to 3 tickets that are ready: all "Depends on" issues are closed, they have
+2. Sync the board: for every CLOSED issue with label `epic:<EPIC-ID>`
+   (`gh issue list --label epic:<EPIC-ID> --state closed --json number`), run
+   `./scripts/set-ticket-status.sh <number> Done`.
+3. List open issues: `gh issue list --label epic:<EPIC-ID> --state open --json number,title,body`.
+   If an open issue already has a PR merged into the epic branch, tell me it should be closed.
+4. Choose up to 3 tickets that are ready: all "Depends on" issues are closed, they have
    no open PR yet, and they do not touch the same files as each other.
-4. Show me the tickets you chose and wait for me to say "go".
-5. Start one `developer` subagent per ticket, in parallel. Give each the issue number
-   and the epic branch name `epic/<EPIC-ID>`.
-6. When they finish, show a table: issue, PR URL, head branch, base branch,
-   tests passed?, blockers. Flag any PR whose base is not `epic/<EPIC-ID>`.
-7. For each PR, run the `reviewer` subagent and summarize blocking findings.
+5. Show me the tickets you chose and wait for me to say "go".
+6. For each chosen ticket, run `./scripts/set-ticket-status.sh <number> "In Progress"`.
+7. Start one `developer` subagent per ticket, in parallel. Give each the issue number
+   and the epic branch name `epic/<EPIC-ID>`, and remind it to start with
+   `./scripts/start-ticket.sh <number> epic/<EPIC-ID>`.
+8. When they finish, show a table: issue, PR URL, head branch, base branch,
+   tests passed?, blockers. Flag any PR whose base is not `epic/<EPIC-ID>` or whose
+   head branch does not start with `ticket/<number>-`.
+9. For each PR, run the `reviewer` subagent and summarize blocking findings.
 Never merge PRs. I merge them myself.
 EOF
 
@@ -330,6 +348,108 @@ Arguments: $ARGUMENTS  (format: <live-url> <EPIC-ID>)
 2. Use the `tester` subagent to test those tickets on the live URL.
 3. Show me the report and the bug issues it created.
 EOF
+
+# ----------------------------------------------------------- helper scripts
+write_file scripts/set-ticket-status.sh <<'EOF'
+#!/usr/bin/env bash
+# Usage: ./scripts/set-ticket-status.sh <issue-number> "<Status name>"
+# Moves the issue's card to that Status (for example "In Progress", "In Review", "Done")
+# on every GitHub Project (v2) the issue belongs to.
+# Needs: gh logged in with the project scope (gh auth refresh -s project,read:project).
+set -euo pipefail
+num="${1:?issue number required}"
+want="${2:?status name required, for example \"In Progress\"}"
+lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+
+read -r owner repo < <(gh repo view --json owner,name --jq '"\(.owner.login) \(.name)"')
+
+if ! rows=$(gh api graphql \
+  -f query='query($owner:String!,$repo:String!,$num:Int!){
+    repository(owner:$owner,name:$repo){ issue(number:$num){
+      projectItems(first:20){ nodes{ id project{ id title
+        field(name:"Status"){ ... on ProjectV2SingleSelectField{ id options{ id name } } } } } } } } }' \
+  -f owner="$owner" -f repo="$repo" -F num="$num" \
+  --jq '.data.repository.issue.projectItems.nodes[]
+        | select(.project.field != null)
+        | . as $n | $n.project.field.options[]
+        | [$n.project.id, $n.id, $n.project.field.id, .id, .name, $n.project.title] | @tsv'); then
+  echo "error: could not read GitHub Project data. Run: gh auth refresh -s project,read:project" >&2
+  exit 1
+fi
+
+# Keep a label in sync too, so status is visible even without a Project.
+if [ "$(lower "$want")" = "in progress" ]; then
+  gh api -X POST "repos/$owner/$repo/issues/$num/labels" -f "labels[]=status:in-progress" >/dev/null 2>&1 || true
+else
+  gh api -X DELETE "repos/$owner/$repo/issues/$num/labels/status:in-progress" >/dev/null 2>&1 || true
+fi
+
+if [ -z "$rows" ]; then
+  echo "warn: issue #$num is not on any GitHub Project (label updated only)" >&2
+  exit 0
+fi
+
+moved=0
+while IFS=$'\t' read -r pid iid fid oid oname ptitle; do
+  if [ "$(lower "$oname")" = "$(lower "$want")" ]; then
+    gh api graphql \
+      -f query='mutation($p:ID!,$i:ID!,$f:ID!,$o:String!){
+        updateProjectV2ItemFieldValue(input:{projectId:$p,itemId:$i,fieldId:$f,
+          value:{singleSelectOptionId:$o}}){ projectV2Item{ id } } }' \
+      -f p="$pid" -f i="$iid" -f f="$fid" -f o="$oid" >/dev/null
+    echo "Issue #$num -> \"$oname\" on project \"$ptitle\""
+    moved=1
+  fi
+done <<<"$rows"
+
+if [ "$moved" != 1 ]; then
+  echo "warn: no \"$want\" status column on the project for #$num (add it in the Project's Status field)" >&2
+fi
+EOF
+
+write_file scripts/start-ticket.sh <<'EOF'
+#!/usr/bin/env bash
+# Usage: ./scripts/start-ticket.sh <issue-number> <epic-branch>
+# 1. Creates ticket/<n>-<slug> on GitHub from <epic-branch>, LINKED to the issue
+#    (it appears under the issue's "Development" section).
+# 2. Checks the branch out here and verifies it contains the epic branch.
+# 3. Moves the issue to "In Progress" on the GitHub Project.
+set -euo pipefail
+num="${1:?issue number required}"
+epic="${2:?epic branch required, for example epic/E18-S01}"
+here="$(cd "$(dirname "$0")" && pwd)"
+
+title=$(gh issue view "$num" --json title --jq .title)
+slug=$(printf '%s' "$title" | tr '[:upper:]' '[:lower:]' \
+  | sed -E 's/^e[0-9]+-s[0-9]+ *t[0-9]+: *//; s/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' \
+  | cut -c1-40 | sed -E 's/-+$//')
+branch="ticket/${num}-${slug:-work}"
+
+git fetch origin "$epic"
+if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+  echo "Branch $branch already exists on GitHub; reusing it."
+else
+  gh issue develop "$num" --base "$epic" --name "$branch" >/dev/null
+  echo "Created $branch from $epic, linked to issue #$num."
+fi
+
+git fetch origin "$branch"
+if git show-ref --verify --quiet "refs/heads/$branch"; then
+  git switch "$branch"
+else
+  git switch -c "$branch" --track "origin/$branch"
+fi
+
+if ! git merge-base --is-ancestor "origin/$epic" HEAD; then
+  echo "error: $branch does not contain origin/$epic. Stop and report this." >&2
+  exit 1
+fi
+
+"$here/set-ticket-status.sh" "$num" "In Progress" || echo "warn: could not update the Project status" >&2
+echo "Ready: on $branch (from $epic); issue #$num is In Progress."
+EOF
+
+chmod +x scripts/set-ticket-status.sh scripts/start-ticket.sh 2>/dev/null || true
 
 # --------------------------------------------------------------- MCP tools
 write_file .mcp.json <<'EOF'
@@ -437,6 +557,7 @@ jobs:
         run: |
           for n in $(printf '%s' "$BODY" | grep -oiE '(close[sd]?|fix(e[sd])?|resolve[sd]?) #[0-9]+' | grep -oE '[0-9]+' | sort -u); do
             echo "Closing #$n"
+            gh issue edit "$n" --repo "$REPO" --remove-label "status:in-progress" || true
             gh issue close "$n" --repo "$REPO" --comment "Done in PR #$PR (merged into $BASE)." || true
           done
 EOF
