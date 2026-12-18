@@ -15,14 +15,22 @@
       "Bash(gh issue list:*)",
       "Bash(gh pr create:*)",
       "Bash(gh pr view:*)",
-      "Bash(npm run lint:*)",
-      "Bash(npm test:*)",
-      "Bash(npx playwright test:*)"
+      "Bash(gh pr diff:*)",
+      "Bash(pnpm install:*)",
+      "Bash(pnpm add:*)",
+      "Bash(pnpm dev:*)",
+      "Bash(pnpm build:*)",
+      "Bash(pnpm lint:*)",
+      "Bash(pnpm test:*)",
+      "Bash(pnpm exec playwright:*)",
+      "Bash(pnpm dlx shadcn@latest:*)"
     ],
     "deny": [
       "Bash(git push origin main:*)",
       "Bash(git push --force:*)",
       "Bash(gh pr merge:*)",
+      "Bash(npm install:*)",
+      "Bash(yarn:*)",
       "Read(./.env)",
       "Read(./.env.*)"
     ]

@@ -1,29 +1,54 @@
 # Project rules for all agents
 
 ## Project
-Smart Healthcare portal: public portal + admin portal, multi-county (each county is a tenant).
-<!-- Ask Claude Code to fill in the sections below by inspecting the repo. -->
+Smart Healthcare marketing landing page (single page at `/`).
+Later epics will add the provider directory, public portal and admin portal
+(multi-county: each county is a tenant). Build everything so it can be reused.
 
 ## Stack
-- Framework: Next.js (App Router), TypeScript
-- Database: (fill in, e.g. PostgreSQL + Prisma/Drizzle)
-- Package manager: (npm / pnpm / yarn)
+- Runtime: Node.js 26 LTS (see `.nvmrc`)
+- Package manager: pnpm only. Never use npm or yarn; never commit `package-lock.json` or `yarn.lock`.
+- Framework: Next.js 16 (App Router), TypeScript strict mode, React Server Components by default
+- Styling: Tailwind CSS v4
+- UI: shadcn/ui components in `src/components/ui/`, icons from lucide-react
+- Testing: Vitest + React Testing Library (unit), Playwright + axe (end-to-end and accessibility)
+- Database: none yet
 
 ## Commands
-- Install: `npm install`
-- Dev server: `npm run dev`
-- Lint: `npm run lint`
-- Unit tests: `npm test`
-- E2E tests: `npx playwright test`
+- Install: `pnpm install`
+- Dev server: `pnpm dev`
+- Build: `pnpm build`
+- Lint: `pnpm lint`
+- Unit tests: `pnpm test`
+- E2E tests: `pnpm exec playwright test`
+- Add a shadcn component: `pnpm dlx shadcn@latest add <component>`
+
+## Project structure
+- `src/app/` — routes, layout, metadata, `globals.css` (theme tokens)
+- `src/components/sections/` — one file per landing page section
+- `src/components/ui/` — shadcn components (generated; edit only when needed)
+- `src/content/landing.ts` — all landing page text, stats, lists
+- `src/config/site.ts` — site name, URL, contact email, logo path
+- `public/` — logo, illustrations, images
+- `tests/unit/`, `tests/e2e/`
+
+## Design rules
+- Primary color is dark teal `#024860`. Use theme tokens (`bg-primary`, `text-primary`, etc.);
+  never write hex color values inside components.
+- Original design: do not copy layouts, images, logos or wording from reference sites.
+- Mobile-first; must work at 360, 390, 768, 1024 and 1440 px with no horizontal scroll.
+- Meet WCAG 2.2 AA; respect `prefers-reduced-motion`.
+- Placeholder stats and testimonials must carry a `// TODO: replace` comment.
 
 ## Conventions
-- Never hardcode county-specific values; read them from tenant configuration.
-- Every database query on tenant data must be scoped by county (tenant) id.
-- Keep PRs small: one ticket = one PR.
+- Never hardcode site- or county-specific values in components; read them from `src/config/site.ts`
+  or `src/content/landing.ts`.
+- Keep PRs small: one ticket = one PR. Only touch files the ticket needs.
+- Before opening a PR, `pnpm lint`, `pnpm test` and `pnpm build` must pass.
 - Never commit secrets. Secrets live in `.env` (git-ignored).
 
 ## Git workflow
-- Epic branch: `epic/<EPIC-ID>` (for example `epic/E18-S02`), created from `main`.
+- Epic branch: `epic/<EPIC-ID>` (for example `epic/E18-S01`), created from `main`.
 - Ticket branches: `ticket/<issue-number>-<short-slug>`, created from the epic branch.
 - Ticket PRs target the epic branch. The epic branch is merged into `main` only after
   testing and explicit human approval.
