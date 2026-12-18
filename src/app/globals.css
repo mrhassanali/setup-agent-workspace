@@ -1,1 +1,133 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Dark mode is not built yet; the variant is kept so shadcn `dark:` classes compile. */
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Smart Healthcare theme tokens (light mode).
+ *
+ * Hex values live ONLY in this file. Components use the Tailwind utilities
+ * generated from these tokens (bg-primary, text-accent-text, bg-primary-50, ...).
+ *
+ * WCAG 2.2 contrast (AA: 4.5:1 normal text, 3:1 large text and UI parts):
+ *   primary-foreground #FFFFFF on primary #024860 ............ 10.01:1  AA/AAA
+ *   primary #024860 on background #FFFFFF .................... 10.01:1  AA/AAA
+ *   primary #024860 on muted #F1F7F9 .......................... 9.25:1  AA/AAA
+ *   primary #024860 on primary-200 #CCDADF .................... 6.99:1  AA
+ *   foreground #0F172A on background #FFFFFF ................. 17.85:1  AA/AAA
+ *   foreground #0F172A on muted #F1F7F9 ...................... 16.50:1  AA/AAA
+ *   muted-foreground #475569 on muted #F1F7F9 ................. 7.00:1  AA/AAA
+ *   muted-foreground #475569 on background #FFFFFF ............ 7.58:1  AA/AAA
+ *   accent-foreground #0F172A on accent #14B8A6 ............... 7.17:1  AA (badge text)
+ *   accent-text #0F766E on background #FFFFFF ................. 5.47:1  AA (accent used as text)
+ *   accent #14B8A6 on primary #024860 ......................... 4.02:1  large text / decoration only
+ *   ring #0D9488 against background #FFFFFF ................... 3.74:1  AA non-text (focus ring)
+ *   destructive #DC2626 on background #FFFFFF ................. 4.83:1  AA
+ *
+ * The aqua accent #14B8A6 is only 2.49:1 on white, so it must never be used as
+ * text on light backgrounds. Use `text-accent-text` for accent-colored text.
+ */
+:root {
+  --radius: 0.875rem; /* 14px, within the 12-16px design range */
+
+  --background: #ffffff;
+  --foreground: #0f172a;
+
+  --primary: #024860;
+  --primary-foreground: #ffffff;
+  /* Primary tints: primary mixed with white at 5%, 10% and 20%. */
+  --primary-50: #f2f6f7;
+  --primary-100: #e6edef;
+  --primary-200: #ccdadf;
+
+  --accent: #14b8a6;
+  --accent-foreground: #0f172a;
+  --accent-text: #0f766e;
+
+  --secondary: #e6edef;
+  --secondary-foreground: #024860;
+
+  --muted: #f1f7f9;
+  --muted-foreground: #475569;
+
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+
+  --destructive: #dc2626;
+  --border: #d9e4e8;
+  --input: #d9e4e8;
+  --ring: #0d9488;
+}
+
+@theme inline {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-50: var(--primary-50);
+  --color-primary-100: var(--primary-100);
+  --color-primary-200: var(--primary-200);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-text: var(--accent-text);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+}
+
+/* Smooth scrolling only for users who have not asked for reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Respect reduced motion globally: no transitions, animations or smooth scroll. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}
