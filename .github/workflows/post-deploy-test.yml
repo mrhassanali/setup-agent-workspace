@@ -1,0 +1,27 @@
+name: Post-deploy live test
+# Runs when a deployment (for example Vercel preview/staging) reports success.
+on: deployment_status
+
+jobs:
+  test-live:
+    if: github.event.deployment_status.state == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npx playwright install --with-deps chromium
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Use the tester subagent to test the deployment at
+            ${{ github.event.deployment_status.environment_url }}
+            against the acceptance criteria of recently closed issues labelled
+            agent:developer. Create a GitHub issue labelled "bug" for each failure.
+          claude_args: --mcp-config .mcp.json
