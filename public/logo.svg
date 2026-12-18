@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40" viewBox="0 0 200 40" role="img" aria-labelledby="title">
+  <title id="title">Smart Healthcare</title>
+  <!-- Placeholder mark (rounded square with a medical cross); replace with the brand asset (open question 8). -->
+  <rect x="2" y="2" width="36" height="36" rx="10" fill="#024860"/>
+  <path d="M16.5 10h7v6.5H30v7h-6.5V30h-7v-6.5H10v-7h6.5z" fill="#FFFFFF"/>
+  <circle cx="30" cy="10" r="3.5" fill="#14B8A6"/>
+  <text x="48" y="26.5" font-family="'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif" font-size="17" font-weight="700" textLength="148" lengthAdjust="spacingAndGlyphs" fill="#024860">Smart Healthcare</text>
+</svg>
