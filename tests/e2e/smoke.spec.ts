@@ -7,8 +7,9 @@ test("home page loads", async ({ page }) => {
   const heading = page.getByRole("heading", { level: 1 });
   await expect(heading).toBeVisible();
 
-  // Tailwind v4 utilities are compiled: `md:text-4xl` is 36px at desktop width (an unstyled h1 is 32px).
-  await expect(heading).toHaveCSS("font-size", "36px");
+  // Tailwind v4 utilities are compiled: the hero h1's `lg:text-6xl` is 60px at the
+  // Desktop Chrome width (1280px); an unstyled h1 is 32px.
+  await expect(heading).toHaveCSS("font-size", "60px");
   // `flex` on the navbar's <nav> confirms layout utilities are applied.
   await expect(page.locator("header > nav")).toHaveCSS("display", "flex");
 });

@@ -24,14 +24,25 @@ test("hero mockup sits right of the text on desktop and below it on mobile", asy
   await page.goto("/");
   const h1 = page.getByRole("heading", { level: 1 });
   const mockup = page.getByTestId("hero-mockup");
-  let textBox = (await h1.boundingBox())!;
-  let mockBox = (await mockup.boundingBox())!;
-  expect(mockBox.x).toBeGreaterThan(textBox.x + textBox.width - 1);
+  await expect(h1).toBeVisible();
+  await expect(mockup).toBeVisible();
+
+  // Layout can settle a frame after load or a resize, so poll the boxes instead of
+  // reading them once.
+  const layout = async () => {
+    const text = await h1.boundingBox();
+    const mock = await mockup.boundingBox();
+    if (!text || !mock) return null;
+    return {
+      mockRightOfText: mock.x > text.x + text.width - 1,
+      mockBelowText: mock.y > text.y + text.height,
+    };
+  };
+
+  await expect.poll(async () => (await layout())?.mockRightOfText).toBe(true);
 
   await page.setViewportSize({ width: 360, height: 900 });
-  textBox = (await h1.boundingBox())!;
-  mockBox = (await mockup.boundingBox())!;
-  expect(mockBox.y).toBeGreaterThan(textBox.y + textBox.height);
+  await expect.poll(async () => (await layout())?.mockBelowText).toBe(true);
 });
 
 test("hero CTAs link to the demo form and how-it-works sections", async ({ page }) => {
